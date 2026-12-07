@@ -1,0 +1,269 @@
+
+/*
+  MCHE 1940 Rover
+  Autonomous Predetermined Path
+
+  Arduino Uno R3
+  Two A4988 stepper drivers
+  Two bipolar-converted 28BYJ-48 motors
+
+  Motor 1:
+    STEP = D2
+    DIR  = D3
+
+  Motor 2:
+    STEP = D4
+    DIR  = D5
+
+  Start Button:
+    D6 to GND
+
+  Press once to start the route.
+  Route stops automatically when finished.
+  Press again to restart.
+*/
+
+// ===================================
+// PIN DEFINITIONS
+// ===================================
+
+const int STEP1 = 2;
+const int DIR1  = 3;
+
+const int STEP2 = 4;
+const int DIR2  = 5;
+
+const int BUTTON = 6;
+
+// ===================================
+// MOTOR SETTINGS
+// ===================================
+
+// Increase this number for slower speed.
+// Decrease for faster speed.
+const unsigned int STEP_DELAY = 800;
+
+// Change these if motors spin the wrong way.
+const bool MOTOR1_FORWARD = LOW;
+const bool MOTOR2_FORWARD = HIGH;
+
+// ===================================
+// MOVEMENT CALIBRATION
+// ===================================
+
+// Number of motor steps for a chosen reference distance.
+// 2048 steps for one full rotation
+// 1 unit = 2517 steps
+// 1 ft of rover movement = 1 unit
+const long STEPS_PER_UNIT = 2517;
+
+// Steps needed for a 90-degree turn.
+// Must be calibrated experimentally.
+// higher numbers will increasing the amount the rover turns
+const long TURN_90_STEPS = 1380;
+
+// ===================================
+// BUTTON SETTINGS
+// ===================================
+
+const unsigned long DEBOUNCE_MS = 40;
+
+bool lastButtonReading = HIGH;
+bool stableButtonState = HIGH;
+unsigned long lastDebounceTime = 0;
+
+bool routeStarted = false;
+
+// ===================================
+// SETUP
+// ===================================
+
+void setup() {
+
+  pinMode(STEP1, OUTPUT);
+  pinMode(DIR1, OUTPUT);
+
+  pinMode(STEP2, OUTPUT);
+  pinMode(DIR2, OUTPUT);
+
+  pinMode(BUTTON, INPUT_PULLUP);
+
+  digitalWrite(STEP1, LOW);
+  digitalWrite(STEP2, LOW);
+
+  Serial.begin(9600);
+
+}
+
+// ===================================
+// MAIN LOOP
+// ===================================
+
+void loop() {
+
+  // Read button and debounce it.
+  bool reading = digitalRead(BUTTON);
+
+  if (reading != lastButtonReading) {
+    lastDebounceTime = millis();
+  }
+
+  if (millis() - lastDebounceTime >= DEBOUNCE_MS) {
+
+    if (reading != stableButtonState) {
+      stableButtonState = reading;
+
+      // Button pressed
+      if (stableButtonState == LOW &&
+          !routeStarted) {
+
+        routeStarted = true;
+
+        delay(300);
+
+        runRoute();
+
+        // Wait until button is released.
+        while (digitalRead(BUTTON) == LOW) {
+          delay(10);
+        }
+
+        // Reset button debounce state.
+        stableButtonState = HIGH;
+        lastButtonReading = HIGH;
+        lastDebounceTime = millis();
+
+        routeStarted = false;
+      }
+    }
+  }
+
+  lastButtonReading = reading;
+}
+
+// ===================================
+// MOTOR STEP FUNCTION
+// ===================================
+
+void moveMotors(long steps,
+                bool motor1Direction,
+                bool motor2Direction) {
+
+  digitalWrite(DIR1, motor1Direction);
+  digitalWrite(DIR2, motor2Direction);
+
+  delayMicroseconds(10);
+
+  for (long i = 0; i < steps; i++) {
+
+    digitalWrite(STEP1, HIGH);
+    digitalWrite(STEP2, HIGH);
+
+    delayMicroseconds(STEP_DELAY);
+
+    digitalWrite(STEP1, LOW);
+    digitalWrite(STEP2, LOW);
+
+    delayMicroseconds(STEP_DELAY);
+  }
+}
+
+// ===================================
+// MOVEMENT COMMANDS
+// ===================================
+
+// Drive forward
+void forward(float units) {
+
+  long steps = round(units * STEPS_PER_UNIT);
+
+  moveMotors(
+    steps,
+    MOTOR1_FORWARD,
+    MOTOR2_FORWARD
+  );
+}
+
+// Drive backward
+void backward(float units) {
+
+  long steps = round(units * STEPS_PER_UNIT);
+
+  moveMotors(
+    steps,
+    !MOTOR1_FORWARD,
+    !MOTOR2_FORWARD
+  );
+}
+
+// Turn right in place
+void turnLeft(int degrees) {
+
+  long steps =
+    (TURN_90_STEPS * (long)degrees) / 90;
+
+  moveMotors(
+    steps,
+    MOTOR1_FORWARD,
+    !MOTOR2_FORWARD
+  );
+}
+
+// Turn left in place
+void turnRight(int degrees) {
+
+  long steps =
+    (TURN_90_STEPS * (long)degrees) / 90;
+
+  moveMotors(
+    steps,
+    !MOTOR1_FORWARD,
+    MOTOR2_FORWARD
+  );
+}
+
+// Stop for a certain number of ms
+void pauseRover(unsigned long ms) {
+
+  delay(ms);
+}
+
+// ===================================
+// PROGRAM YOUR ROUTE HERE
+// ===================================
+
+void runRoute() {
+  // outer dist between wheels = 0.776 ft
+  // all distances are calculated based on center of rover 'axle'
+
+  delay(200);
+  // outer wheel aligned with inner box 1 = 1.612 units = 3 - 0.776/2
+  // subtracted 0.1 to have a 0.1 ft gap between box 1 edge and wheel edge
+  // add 0.131 to account for 0.131 ft radius of wheeld moving our starting position(1.643)
+  forward(1.643);
+  turnRight(90);
+
+  // drives past box 2 and 3
+  forward(6.888);
+
+  // drives, turns at to left corner or course
+  // again planning for 0.1 ft gap between wheel outside and box edge
+  // 2.5 - 0.779/2 - 0.1 = 2.0105
+  // rounded up to 2.035 due to undershooting with 2.011 during testing
+  forward(2.035);
+  delay(200);
+  turnRight(90);
+  delay(200);
+
+  // drive to box 3 and 4
+  forward(0.179);
+  forward(4.75);
+
+  //turn and drive to box 5 and 6
+  turnRight(90);
+  forward(6);
+
+
+  Serial.println("Stopping motors.");
+
+}
