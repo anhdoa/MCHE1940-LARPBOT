@@ -1,11 +1,7 @@
 # MCHE1940-LARPBOT
 LARPBOT was an end-to-end robotics project my team and I completed for UGA’s MCHE 1940 Robotic Mini TopGolf competition. We took an autonomous rover from concept to competition by designing it in CAD, building and programming a prototype, testing the design, and put it up for competition. LARP for Low-speed, Accurate, and Repeatable Placement BOT.
 
-<p align="center">
-  <img src="images/larpbot-front.jpg" alt="Front view of LARPBOT" width="32%">
-  <img src="images/larpbot-side.jpg" alt="Side view of LARPBOT and its crane" width="32%">
-  <img src="images/larpbot-testing.jpg" alt="LARPBOT on the Mini TopGolf course" width="32%">
-</p>
+
 
 **Project Timeline**
 | Date | What we did |
